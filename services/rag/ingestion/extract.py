@@ -45,3 +45,14 @@ def extract_pdf(path: str | Path) -> list[ExtractedPage]:
         )
         offset += 1
     return pages
+
+
+class OCRRequiredError(ValueError):
+    """Raised when a PDF has pages but no extractable text."""
+
+
+def extract_pdf_or_raise(path: str | Path) -> list[ExtractedPage]:
+    pages = extract_pdf(path)
+    if pages and not any(page.text.strip() for page in pages):
+        raise OCRRequiredError("OCR required: this PDF contains no extractable text.")
+    return pages

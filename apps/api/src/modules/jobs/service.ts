@@ -1,8 +1,46 @@
 import type { Repository } from '../../db/connection.js';
 import { claimNext, update } from './model.js';
-import { materializeDocumentChunks } from '../chunks/service.js';
+import { env } from '../../config/env.js';
 
 const MAX_ATTEMPTS = 3;
+const INDEX_TIMEOUT_MS = 120_000;
+
+async function indexWithPython(document: {
+  id: string; caseId: string; ownerId: string; activeVersion: number; storageKey?: string;
+}) {
+  if (!document.storageKey) {
+    throw new Error('DOCUMENT_STORAGE_UNAVAILABLE');
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), INDEX_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${env.RAG_SERVICE_URL}/internal/index`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        documentId: document.id,
+        caseId: document.caseId,
+        ownerId: document.ownerId,
+        version: document.activeVersion,
+        storageKey: document.storageKey,
+      }),
+      signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => undefined) as
+      | { detail?: { code?: string; message?: string } }
+      | { chunkCount: number; pages: Record<string, { sectionTitle: string; content: string }>; chunks: unknown[] }
+      | undefined;
+    if (!response.ok) {
+      const detail = payload && 'detail' in payload ? payload.detail : undefined;
+      throw new Error(detail && typeof detail === 'object'
+        ? `${detail.code ?? 'PYTHON_INDEXING_FAILED'}: ${detail.message ?? 'Python indexing failed.'}`
+        : 'PYTHON_INDEXING_FAILED');
+    }
+    return payload as { chunkCount: number; pages: Record<string, { sectionTitle: string; content: string }>; chunks: unknown[] };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export async function processNextJob(repository: Repository): Promise<boolean> {
   const job = await claimNext(repository);
@@ -23,22 +61,25 @@ export async function processNextJob(repository: Repository): Promise<boolean> {
 
     const currentJob = workspace.jobs.find((candidate) => candidate.id === job.id);
     if (!currentJob) return true;
-    const nextState = job.state === 'queued'
-      ? 'extracting'
-      : job.state === 'extracting'
-        ? 'indexing'
-        : 'ready';
-    if (nextState === 'ready') {
-      const chunks = await materializeDocumentChunks(repository, document.id);
-      workspace.chunks = workspace.chunks.filter((chunk) => chunk.documentId !== document.id);
-      workspace.chunks.push(...chunks);
-    }
-    document.status = nextState;
-    if (nextState === 'ready') delete document.errorCode;
-    currentJob.state = nextState;
-    currentJob.leaseUntil = undefined;
+    document.status = 'extracting';
+    currentJob.state = 'extracting';
     currentJob.updatedAt = new Date().toISOString();
     await repository.write(workspace);
+
+    const indexed = await indexWithPython(document);
+    const indexedWorkspace = await repository.read();
+    const indexedDocument = indexedWorkspace.documents.find((candidate) => candidate.id === document.id);
+    const indexedJob = indexedWorkspace.jobs.find((candidate) => candidate.id === job.id);
+    if (!indexedDocument || !indexedJob) return true;
+    indexedWorkspace.pageContents[document.id] = indexed.pages;
+    indexedWorkspace.chunks = indexedWorkspace.chunks.filter((chunk) => chunk.documentId !== document.id);
+    indexedWorkspace.chunks.push(...indexed.chunks as typeof indexedWorkspace.chunks);
+    indexedDocument.status = 'ready';
+    delete indexedDocument.errorCode;
+    indexedJob.state = 'ready';
+    indexedJob.leaseUntil = undefined;
+    indexedJob.updatedAt = new Date().toISOString();
+    await repository.write(indexedWorkspace);
     return true;
   } catch (error) {
     const attempts = job.attemptCount + 1;

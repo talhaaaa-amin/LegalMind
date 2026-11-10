@@ -8,8 +8,24 @@ from .extract import ExtractedPage
 def _windows(text: str, size: int = 2000, overlap: int = 320) -> list[str]:
     if not text:
         return []
-    step = max(1, size - overlap)
-    return [text[start : start + size].strip() for start in range(0, len(text), step) if text[start : start + size].strip()]
+    chunks: list[str] = []
+    start = 0
+    while start < len(text):
+        end = min(len(text), start + size)
+        if end < len(text):
+            boundary = text.rfind(" ", start, end)
+            if boundary > start:
+                end = boundary
+        excerpt = text[start:end].strip()
+        if excerpt:
+            chunks.append(excerpt)
+        if end >= len(text):
+            break
+        next_start = max(start + 1, end - overlap)
+        while next_start < len(text) and text[next_start].isspace():
+            next_start += 1
+        start = next_start
+    return chunks
 
 
 def chunk_pages(

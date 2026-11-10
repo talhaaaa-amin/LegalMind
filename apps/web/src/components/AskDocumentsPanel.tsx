@@ -27,7 +27,7 @@ const promptsByCase: Record<string, string[]> = {
 };
 
 function statusLabel(status: AnswerStatus) {
-  return status === 'insufficient_evidence' ? 'Insufficient evidence' : status === 'answered' ? 'Answered' : 'Partial answer';
+  return status === 'insufficient_evidence' ? 'Insufficient evidence' : status === 'error' ? 'Generation error' : status === 'answered' ? 'Answered' : 'Partial answer';
 }
 
 function AnswerText({ answer, citations, onOpenSource }: { answer: string; citations: Citation[]; onOpenSource: AskDocumentsPanelProps['onOpenSource'] }) {
@@ -177,7 +177,7 @@ export function AskDocumentsPanel({ caseItem, documents, initialResponses, onOpe
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
             {displayResponse.status === 'answered' ? <CheckCircle2 size={17} className="text-emerald-600" /> : displayResponse.status === 'partial' ? <Info size={17} className="text-amber-600" /> : <ShieldAlert size={17} className="text-slate-500" />}
-            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${displayResponse.status === 'answered' ? 'bg-emerald-50 text-emerald-700' : displayResponse.status === 'partial' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{statusLabel(displayResponse.status)}</span>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${displayResponse.status === 'answered' ? 'bg-emerald-50 text-emerald-700' : displayResponse.status === 'partial' ? 'bg-amber-50 text-amber-700' : displayResponse.status === 'error' ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600'}`}>{statusLabel(displayResponse.status)}</span>
             </div>
             <button disabled={savedResponseIds.includes(displayResponse.id)} onClick={() => void saveResponse(displayResponse)} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-teal/40 hover:text-teal disabled:opacity-60">
               <Bookmark size={14} className={savedResponseIds.includes(displayResponse.id) ? 'fill-teal text-teal' : ''} /> {savedResponseIds.includes(displayResponse.id) ? 'Saved' : 'Save Answer'}
@@ -185,8 +185,10 @@ export function AskDocumentsPanel({ caseItem, documents, initialResponses, onOpe
           </div>
           <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-slate-400">{displayResponse.question}</p>
           {displayResponse.status === 'insufficient_evidence' && <div className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">LegalMind abstained because the selected sources do not contain enough directly relevant evidence.</div>}
+          {displayResponse.status === 'error' && <div className="mt-4 rounded-lg border border-red-100 bg-red-50 p-4 text-sm text-red-700">Qwen could not produce a validated answer. The matching passages below remain available.</div>}
           <div className="mt-4"><AnswerText answer={displayResponse.answer} citations={displayResponse.citations} onOpenSource={onOpenSource} /></div>
           {displayResponse.limitations && <div className="mt-4 rounded-lg border border-amber-100 bg-amber-50 p-3 text-xs leading-5 text-amber-800"><strong>Limitation:</strong> {displayResponse.limitations}</div>}
+          {displayResponse.matches && displayResponse.matches.length > 0 && <div className="mt-6 border-t border-slate-100 pt-5"><h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Matching passages</h3><div className="mt-3 space-y-3">{displayResponse.matches.map((match) => <button key={`${match.documentId}-${match.chunkId}`} disabled={!match.isAvailable} onClick={() => match.isAvailable && onOpenSource(match.documentId, match.physicalPage)} className="block w-full rounded-lg border border-slate-100 bg-white p-4 text-left shadow-sm transition hover:border-teal/30 hover:bg-teal/5 disabled:cursor-not-allowed disabled:opacity-60"><div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-teal">{match.documentName}</span><span className="text-[11px] text-slate-400">Score {match.score.toFixed(3)} · Page {match.physicalPage}</span></div><p className="mt-2 text-xs leading-5 text-slate-600">“{match.excerpt}”</p><span className="mt-2 inline-block text-[11px] font-semibold text-slate-400">{match.isAvailable ? 'Open source page' : 'Source unavailable'}</span></button>)}</div></div>}
           {displayResponse.citations.length > 0 && <div className="mt-6 border-t border-slate-100 pt-5"><h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Supporting evidence & citations</h3><div className="mt-3 space-y-3">{displayResponse.citations.map((citation) => <button key={citation.sourceId} disabled={!citation.isAvailable} onClick={() => citation.isAvailable && onOpenSource(citation.documentId, citation.physicalPage)} className={`block w-full rounded-lg p-4 text-left ${citation.isAvailable ? 'bg-slate-50 hover:bg-teal/5' : 'bg-slate-50 opacity-70'}`}><div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-teal">[{citation.sourceId}] {citation.documentName}</span><span className="text-[11px] text-slate-400">Version {citation.version} · Page {citation.physicalPage}</span></div><p className="mt-2 text-xs leading-5 text-slate-500">“{citation.excerpt}”</p><span className="mt-2 inline-block text-[11px] font-semibold text-slate-400">{citation.isAvailable ? 'View source' : 'Source unavailable'}</span></button>)}</div></div>}
         </div>
       )}

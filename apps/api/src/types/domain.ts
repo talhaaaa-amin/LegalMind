@@ -71,9 +71,22 @@ export interface QuestionResponse {
   status: string;
   answer: string;
   citations: unknown[];
+  matches?: SearchMatch[];
   limitations?: string;
   retrievalConfigVersion: string;
   createdAt: string;
+}
+
+export interface SearchMatch {
+  sourceId: string;
+  documentId: string;
+  documentName: string;
+  version: number;
+  chunkId: string;
+  physicalPage: number;
+  excerpt: string;
+  score: number;
+  isAvailable: boolean;
 }
 
 export interface SavedAnswer {

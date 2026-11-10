@@ -48,6 +48,10 @@ export interface Citation {
   isAvailable: boolean;
 }
 
+export interface SearchMatch extends Citation {
+  score: number;
+}
+
 export type AnswerStatus =
   | 'answered'
   | 'partial'
@@ -61,6 +65,7 @@ export interface QuestionResponse {
   status: AnswerStatus;
   answer: string;
   citations: Citation[];
+  matches?: SearchMatch[];
   limitations?: string;
   retrievalConfigVersion: string;
   createdAt: string;

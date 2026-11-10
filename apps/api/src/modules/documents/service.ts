@@ -39,37 +39,6 @@ function pdfPageCount(payload: Buffer): number | undefined {
   return count;
 }
 
-function pdfPageContents(payload: Buffer): Record<string, { sectionTitle: string; content: string }> {
-  const source = payload.toString('latin1');
-  const objects = new Map<number, string>();
-  for (const match of source.matchAll(/(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g)) {
-    objects.set(Number(match[1]), match[2]);
-  }
-
-  const pageObjects = [...objects.entries()]
-    .filter(([, value]) => /\/Type\s*\/Page\b/.test(value))
-    .sort(([left], [right]) => left - right);
-  const pages: Record<string, { sectionTitle: string; content: string }> = {};
-  for (const [pageIndex, [, pageObject]] of pageObjects.entries()) {
-    const contentsReference = pageObject.match(/\/Contents\s+(\d+)\s+0\s+R/);
-    const contentsObject = contentsReference ? objects.get(Number(contentsReference[1])) : undefined;
-    if (!contentsObject) continue;
-    const stream = contentsObject.match(/\bstream\r?\n([\s\S]*?)\r?\nendstream\b/)?.[1] ?? '';
-    const text = [...stream.matchAll(/\(((?:\\.|[^\\()])*)\)\s*Tj/g)]
-      .map((match) => match[1]
-        .replace(/\\([\\()])/g, '$1')
-        .replace(/\\n/g, '\n')
-        .trim())
-      .filter(Boolean)
-      .join('\n')
-      .trim();
-    if (!text) continue;
-    const [sectionTitle] = text.split('\n');
-    pages[String(pageIndex + 1)] = { sectionTitle, content: text };
-  }
-  return pages;
-}
-
 export async function listDocuments(repository: Repository, ownerId: string, caseId?: string) {
   if (caseId) await requireCaseOwner(repository, caseId, ownerId);
   return listByOwner(repository, ownerId, caseId);
@@ -98,13 +67,7 @@ export async function uploadDocument(
   const job: JobRecord = {
     id: `job-${id}`, documentId: id, version: 1, state: 'queued', attemptCount: 0, updatedAt: timestamp,
   };
-  const result = await create(repository, document, job);
-  if (Buffer.isBuffer(payload)) {
-    const workspace = await repository.read();
-    workspace.pageContents[id] = pdfPageContents(payload);
-    await repository.write(workspace);
-  }
-  return result;
+  return create(repository, document, job);
 }
 
 export async function getStatus(repository: Repository, ownerId: string, documentId: string) {
@@ -131,17 +94,27 @@ export async function updateStatus(repository: Repository, ownerId: string, docu
 
 export async function retry(repository: Repository, ownerId: string, documentId: string) {
   const document = await requireDocument(repository, documentId, ownerId);
-  if (document.status !== 'failed') throw new AppError(400, 'INVALID_STATUS', 'Only failed documents can be retried.');
   const workspace = await repository.read();
-  const job = workspace.jobs.find((item) => item.documentId === document.id);
-  if (!job) throw new AppError(404, 'JOB_NOT_FOUND', 'Document job not found.');
+  let job = workspace.jobs.find((item) => item.documentId === document.id);
+  if (!job) {
+    job = {
+      id: `job-${document.id}`,
+      documentId: document.id,
+      version: document.activeVersion,
+      state: 'queued',
+      attemptCount: 0,
+      updatedAt: new Date().toISOString(),
+    };
+    workspace.jobs.push(job);
+  }
   document.status = 'queued';
   delete document.errorCode;
   job.state = 'queued';
-  job.attemptCount += 1;
+  job.attemptCount = 0;
   delete job.errorCode;
   job.updatedAt = new Date().toISOString();
-  return update(repository, document, job);
+  await repository.write(workspace);
+  return document;
 }
 
 export async function source(repository: Repository, ownerId: string, documentId: string, pageNumber: number) {
