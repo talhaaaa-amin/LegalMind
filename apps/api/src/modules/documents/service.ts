@@ -1,6 +1,6 @@
 import type { Repository } from '../../db/connection.js';
 import { AppError } from '../../errors/AppError.js';
-import { deletePrivateDocument, savePrivateDocument } from '../../storage/fileStore.js';
+import { deletePrivateDocument, readPrivateDocument, savePrivateDocument } from '../../storage/fileStore.js';
 import type { CaseDocument, JobRecord } from '../../types/domain.js';
 import { findByIdAndOwner, listByOwner, create, update } from './model.js';
 import { Buffer } from 'node:buffer';
@@ -126,9 +126,19 @@ export async function source(repository: Repository, ownerId: string, documentId
   const page = workspace.pageContents[documentId]?.[String(pageNumber)];
   return {
     document, pageNumber, totalPages: document.pageCount,
-    sectionTitle: page?.sectionTitle ?? 'Document text',
-    content: page?.content ?? `Page ${pageNumber} of ${document.originalName}. This page is available for document review.`,
+    sectionTitle: page?.sectionTitle ?? '',
+    content: page?.content ?? '',
   };
+}
+
+export async function pdf(repository: Repository, ownerId: string, documentId: string) {
+  const document = await requireDocument(repository, documentId, ownerId);
+  if (!document.storageKey) throw new AppError(404, 'DOCUMENT_STORAGE_UNAVAILABLE', 'The original PDF is unavailable.');
+  try {
+    return { document, payload: await readPrivateDocument(document.storageKey) };
+  } catch {
+    throw new AppError(404, 'DOCUMENT_STORAGE_UNAVAILABLE', 'The original PDF is unavailable.');
+  }
 }
 
 export async function remove(repository: Repository, ownerId: string, documentId: string) {

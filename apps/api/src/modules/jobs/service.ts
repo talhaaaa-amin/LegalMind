@@ -28,7 +28,7 @@ async function indexWithPython(document: {
     });
     const payload = await response.json().catch(() => undefined) as
       | { detail?: { code?: string; message?: string } }
-      | { chunkCount: number; pages: Record<string, { sectionTitle: string; content: string }>; chunks: unknown[] }
+      | { chunkCount: number; pageCount: number; pages: Record<string, { sectionTitle: string; content: string }>; chunks: unknown[] }
       | undefined;
     if (!response.ok) {
       const detail = payload && 'detail' in payload ? payload.detail : undefined;
@@ -36,7 +36,7 @@ async function indexWithPython(document: {
         ? `${detail.code ?? 'PYTHON_INDEXING_FAILED'}: ${detail.message ?? 'Python indexing failed.'}`
         : 'PYTHON_INDEXING_FAILED');
     }
-    return payload as { chunkCount: number; pages: Record<string, { sectionTitle: string; content: string }>; chunks: unknown[] };
+    return payload as { chunkCount: number; pageCount: number; pages: Record<string, { sectionTitle: string; content: string }>; chunks: unknown[] };
   } finally {
     clearTimeout(timeout);
   }
@@ -75,6 +75,7 @@ export async function processNextJob(repository: Repository): Promise<boolean> {
     indexedWorkspace.chunks = indexedWorkspace.chunks.filter((chunk) => chunk.documentId !== document.id);
     indexedWorkspace.chunks.push(...indexed.chunks as typeof indexedWorkspace.chunks);
     indexedDocument.status = 'ready';
+    indexedDocument.pageCount = indexed.pageCount;
     delete indexedDocument.errorCode;
     indexedJob.state = 'ready';
     indexedJob.leaseUntil = undefined;

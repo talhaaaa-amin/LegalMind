@@ -6,7 +6,7 @@ export function RequireAuth() {
   const location = useLocation();
 
   if (isLoading) {
-    return <div className="flex min-h-screen items-center justify-center bg-paper text-sm text-slate-500">Loading workspace...</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-surface-0 text-sm text-content-3">Loading workspace...</div>;
   }
 
   if (!currentLawyer) {

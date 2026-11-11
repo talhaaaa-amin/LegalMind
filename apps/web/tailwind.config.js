@@ -4,6 +4,13 @@ export default {
   theme: {
     extend: {
       colors: {
+        surface: Object.fromEntries([0, 1, 2, 3].map(i => [i, `var(--surface-${i})`])),
+        content: Object.fromEntries([1, 2, 3, 4].map(i => [i, `var(--text-${i})`])),
+        line: { 1: 'var(--border-1)', 2: 'var(--border-2)' },
+        accent: 'var(--accent)',
+        success: 'var(--success)',
+        warning: 'var(--warning)',
+        danger: 'var(--danger)',
         ink: '#172033',
         navy: '#10233f',
         teal: '#1d8a82',
@@ -11,7 +18,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['DM Serif Display', 'Georgia', 'serif'],
+        display: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
     },
   },

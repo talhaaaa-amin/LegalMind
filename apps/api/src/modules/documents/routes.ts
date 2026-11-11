@@ -12,6 +12,7 @@ export function documentsRoutes(repository: Repository) {
   router.patch('/:id/status', controller.updateHandler);
   router.post('/:id/retry', controller.retryHandler);
   router.get('/:id/source', controller.sourceHandler);
+  router.get('/:id/file', controller.pdfHandler);
   router.delete('/:id', controller.deleteHandler);
   return router;
 }

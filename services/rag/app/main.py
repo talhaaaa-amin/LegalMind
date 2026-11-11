@@ -28,6 +28,7 @@ class IndexResponse(BaseModel):
     documentId: str
     version: int
     chunkCount: int
+    pageCount: int
     pages: dict[str, dict[str, str]]
     chunks: list[dict[str, Any]]
 
@@ -133,6 +134,7 @@ def index_document(request: IndexRequest) -> IndexResponse:
         documentId=request.documentId,
         version=request.version,
         chunkCount=len(chunks),
+        pageCount=len(pages),
         pages=page_payload,
         chunks=[{key: value for key, value in chunk.items() if key != "pointId"} for chunk in chunks],
     )

@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { Repository } from '../../db/connection.js';
-import { listDocuments, uploadDocument, getStatus, updateStatus, retry, source, remove } from './service.js';
+import { listDocuments, uploadDocument, getStatus, updateStatus, retry, source, pdf, remove } from './service.js';
 
 function ownerId(res: Parameters<RequestHandler>[1]) { return res.locals.lawyer.id as string; }
 function param(req: Parameters<RequestHandler>[0], name: string) {
@@ -29,8 +29,14 @@ export function documentsController(repository: Repository) {
   const sourceHandler: RequestHandler = async (req, res, next) => {
     try { res.json(await source(repository, ownerId(res), param(req, 'id'), Number(req.query.page ?? 1))); } catch (error) { next(error); }
   };
+  const pdfHandler: RequestHandler = async (req, res, next) => {
+    try {
+      const result = await pdf(repository, ownerId(res), param(req, 'id'));
+      res.type('application/pdf').set('content-disposition', `inline; filename="${result.document.originalName.replace(/["\r\n]/g, '')}"`).send(result.payload);
+    } catch (error) { next(error); }
+  };
   const deleteHandler: RequestHandler = async (req, res, next) => {
     try { const documentId = param(req, 'id'); await remove(repository, ownerId(res), documentId); res.status(202).json({ ok: true, documentId }); } catch (error) { next(error); }
   };
-  return { listHandler, uploadHandler, statusHandler, updateHandler, retryHandler, sourceHandler, deleteHandler };
+  return { listHandler, uploadHandler, statusHandler, updateHandler, retryHandler, sourceHandler, pdfHandler, deleteHandler };
 }

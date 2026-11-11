@@ -24,3 +24,5 @@ QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "legalmind_chunks")
 EMBEDDING_DIMENSIONS = int(os.getenv("EMBEDDING_DIMENSIONS", "0"))
 GENERATION_MODEL = os.getenv("GENERATION_MODEL", "qwen3.5:4b-q4_K_M")
 GENERATION_TIMEOUT_SECONDS = float(os.getenv("GENERATION_TIMEOUT_SECONDS", "180"))
+GENERATION_OUTPUT_TOKENS = int(os.getenv("GENERATION_OUTPUT_TOKENS", "512"))
+GENERATION_THINKING = os.getenv("GENERATION_THINKING", "false").strip().lower() in {"1", "true", "yes", "on"}

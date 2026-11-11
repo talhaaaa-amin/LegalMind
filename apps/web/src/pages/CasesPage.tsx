@@ -1,3 +1,6 @@
+import { EmptyState } from '../components/ui/Display';
+import { Modal } from '../components/ui/Modal';
+import { Button, Input, Textarea } from '../components/ui/Controls';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Archive,
@@ -7,7 +10,6 @@ import {
   Edit3,
   Plus,
   RotateCcw,
-  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../api/client';
@@ -16,6 +18,11 @@ import type { Case, CaseDocument } from '../types/contracts';
 type CaseForm = { title: string; description: string };
 
 export function CasesPage() {
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<'grid' | 'list'>(() => {
+    try { return localStorage.getItem('legalmind.cases.view') === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
+  });
+  useEffect(() => { try { localStorage.setItem('legalmind.cases.view', view); } catch { /* View remains usable. */ } }, [view]);
   const [cases, setCases] = useState<Case[]>([]);
   const [documents, setDocuments] = useState<CaseDocument[]>([]);
   const [includeArchived, setIncludeArchived] = useState(false);
@@ -79,101 +86,98 @@ export function CasesPage() {
     void apiClient.setCaseArchived(caseItem.id, !caseItem.archived).then(loadCases);
   };
 
+  const visibleCases = cases.filter(item => [item.title, item.description].some(value => value.toLowerCase().includes(query.toLowerCase())));
+
   return (
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-teal">Your matters</p>
-          <h1 className="mt-2 font-display text-4xl text-navy">Cases</h1>
-          <p className="mt-2 text-sm text-slate-500">Manage matter context and the documents powering your answers.</p>
+          <p className="text-sm font-semibold text-content-2">Your matters</p>
+          <h1 className="mt-2 font-semibold tracking-tight text-4xl text-content-1">Cases</h1>
+          <p className="mt-2 text-sm text-content-3">Manage matter context and the documents powering your answers.</p>
         </div>
-        <button onClick={openCreate} className="flex items-center gap-2 rounded-lg bg-teal px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal/90">
+        <Button variant="primary" type="button" onClick={openCreate} className="flex items-center gap-2 rounded-lg bg-surface-3 px-4 py-2.5 text-sm font-semibold text-content-1 shadow-sm transition hover:bg-surface-3">
           <Plus size={17} /> New case
-        </button>
+        </Button>
       </div>
 
-      <div className="mt-8 flex gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium">
+      <div className="mt-8 flex gap-1 rounded-lg bg-surface-2 p-1 text-sm font-medium">
         {[false, true].map((archived) => (
-          <button
+          <Button type="button"
             key={String(archived)}
+            aria-pressed={includeArchived === archived}
             onClick={() => setIncludeArchived(archived)}
-            className={`rounded-md px-4 py-2 transition ${includeArchived === archived ? 'bg-white text-navy shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            className={`rounded-md px-4 py-2 transition ${includeArchived === archived ? 'bg-surface-1 text-content-1 shadow-sm' : 'text-content-3 hover:text-content-3'}`}
           >
             {archived ? 'Archived Cases' : 'Active Cases'}
-          </button>
+          </Button>
         ))}
       </div>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        {cases.map((item) => {
+      <div className="mt-6 flex flex-wrap gap-3">
+        <label className="flex-1 min-w-0"><span className="sr-only">Search cases</span><Input type="search" placeholder="Search cases" value={query} onChange={event => setQuery(event.target.value)} /></label>
+        <Button aria-pressed={view === 'grid'} onClick={() => setView('grid')}>Grid</Button>
+        <Button aria-pressed={view === 'list'} onClick={() => setView('list')}>List</Button>
+      </div>
+      <div className={`mt-5 grid gap-5 case-grid ${view === 'grid' ? 'md:grid-cols-2' : ''}`}>
+        {visibleCases.map((item) => {
           const caseDocuments = documents.filter((document) => document.caseId === item.id);
           const readyCount = caseDocuments.filter((document) => document.status === 'ready').length;
           return (
-            <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-teal/40 hover:shadow-md">
+            <div key={item.id} className="rounded-xl border border-line-1 bg-surface-1 p-6 shadow-sm transition hover:border-line-2 hover:shadow-md">
               <div className="flex items-start justify-between">
-                <Link to={`/cases/${item.id}`} className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal/10 text-teal">
+                <Link aria-label={`Open ${item.title}`} to={`/cases/${item.id}`} className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-3 text-content-2">
                   <BriefcaseBusiness size={19} />
                 </Link>
-                <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.archived ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700'}`}>
+                <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.archived ? 'bg-surface-2 text-content-3' : 'bg-surface-2 text-success'}`}>
                   {item.archived ? 'Archived' : 'Active'}
                 </span>
               </div>
               <Link to={`/cases/${item.id}`} className="group block">
                 <div className="mt-6 flex items-start justify-between gap-3">
-                  <h2 className="text-lg font-semibold text-navy group-hover:text-teal">{item.title}</h2>
-                  <ArrowRight size={18} className="shrink-0 text-slate-300 transition group-hover:translate-x-1 group-hover:text-teal" />
+                  <h2 className="text-lg font-semibold text-content-1 group-hover:text-content-2">{item.title}</h2>
+                  <ArrowRight size={18} className="shrink-0 text-content-3 transition group-hover:text-content-2" />
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{item.description || 'No description provided.'}</p>
+                <p className="mt-2 line-clamp-2 text-sm leading-6 text-content-3">{item.description || 'No description provided.'}</p>
               </Link>
-              <div className="mt-6 flex items-center gap-4 border-t border-slate-100 pt-4 text-xs text-slate-400">
+              <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-line-1 pt-4 text-xs text-content-3">
                 <span>{caseDocuments.length} documents</span>
                 <span>{readyCount} indexed</span>
-                <span className="ml-auto flex items-center gap-1"><Clock3 size={13} /> Updated recently</span>
+                <span className="ml-auto flex items-center gap-1"><Clock3 size={13} /> {new Date(item.updatedAt).toLocaleDateString()}</span>
               </div>
               <div className="mt-4 flex gap-2">
-                <button onClick={() => openEdit(item)} className="flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-teal/40 hover:text-teal">
+                <Button type="submit" onClick={() => openEdit(item)} className="flex items-center gap-1.5 rounded-md border border-line-1 px-2.5 py-1.5 text-xs font-medium text-content-3 hover:border-line-2 hover:text-content-2">
                   <Edit3 size={13} /> Edit
-                </button>
-                <button onClick={() => toggleArchived(item)} className="flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-teal/40 hover:text-teal">
+                </Button>
+                <Button type="submit" onClick={() => toggleArchived(item)} className="flex items-center gap-1.5 rounded-md border border-line-1 px-2.5 py-1.5 text-xs font-medium text-content-3 hover:border-line-2 hover:text-content-2">
                   {item.archived ? <RotateCcw size={13} /> : <Archive size={13} />}
                   {item.archived ? 'Restore' : 'Archive'}
-                </button>
+                </Button>
               </div>
             </div>
           );
         })}
       </div>
-      {cases.length === 0 && (
-        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          {includeArchived ? 'No archived cases.' : 'No active cases yet.'}
-        </div>
+      {visibleCases.length === 0 && (
+        <EmptyState className="mt-5" heading={query ? 'No matching cases' : includeArchived ? 'No archived cases' : 'No active cases yet'} action={<Button onClick={openCreate}>Create a case</Button>} />
       )}
 
       {formMode && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-navy/40 px-4" role="dialog" aria-modal="true" aria-labelledby="case-form-title">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-7 shadow-xl">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-semibold text-teal">{formMode === 'create' ? 'New matter' : 'Edit matter'}</p>
-                <h2 id="case-form-title" className="mt-1 font-display text-3xl text-navy">{formMode === 'create' ? 'Create a case' : 'Update case details'}</h2>
-              </div>
-              <button onClick={closeForm} aria-label="Close dialog" className="text-slate-400 hover:text-slate-700"><X size={20} /></button>
-            </div>
+        <Modal heading={formMode === 'create' ? 'Create a case' : 'Update case details'} onClose={closeForm}>
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              <label className="block text-sm font-medium text-slate-700">Title
-                <input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-teal focus:ring-2 focus:ring-teal/10" placeholder="e.g. Acme v. Riverstone" />
+              <label className="block text-sm font-medium text-content-3">Title
+                <Input aria-label="Title" aria-describedby={error ? "case-form-error" : undefined} required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="mt-2 w-full rounded-lg border border-line-1 px-3 py-2.5 outline-none focus:border-line-2 focus:ring-2 focus:ring-accent" placeholder="Case title" />
               </label>
-              <label className="block text-sm font-medium text-slate-700">Description
-                <textarea required value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={4} className="mt-2 w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-teal focus:ring-2 focus:ring-teal/10" placeholder="What is this matter about?" />
+              <label className="block text-sm font-medium text-content-3">Description
+                <Textarea aria-label="Description" aria-describedby={error ? "case-form-error" : undefined} required value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={4} className="mt-2 w-full resize-none rounded-lg border border-line-1 px-3 py-2.5 outline-none focus:border-line-2 focus:ring-2 focus:ring-accent" placeholder="What is this matter about?" />
               </label>
-              {error && <p className="text-sm text-red-600">{error}</p>}
+              {error && <p id="case-form-error" role="alert" className="text-sm text-danger">{error}</p>}
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={closeForm} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
-                <button disabled={isSaving} className="rounded-lg bg-teal px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal/90 disabled:opacity-50">{isSaving ? 'Saving...' : 'Save case'}</button>
+                <Button type="button" onClick={closeForm} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-content-3 hover:bg-surface-2">Cancel</Button>
+                <Button variant="primary" type="submit" disabled={isSaving} className="rounded-lg bg-surface-3 px-4 py-2.5 text-sm font-semibold text-content-1 hover:bg-surface-3 disabled:opacity-50">{isSaving ? 'Saving...' : 'Save case'}</Button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

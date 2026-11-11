@@ -35,7 +35,7 @@ export async function listQuestions(repository: Repository, ownerId: string, cas
 
 async function askRemote(caseId: string, ownerId: string, question: string, documentIds: string[]) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000);
+  const timeout = setTimeout(() => controller.abort(), 240_000);
   try {
     const response = await fetch(`${env.RAG_SERVICE_URL}/internal/answer`, {
       method: 'POST', headers: { 'content-type': 'application/json' },

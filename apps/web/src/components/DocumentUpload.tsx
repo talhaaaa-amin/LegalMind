@@ -1,3 +1,4 @@
+import { Input } from './ui/Controls';
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { FileUp, LoaderCircle } from 'lucide-react';
 import { apiClient } from '../api/client';
@@ -37,7 +38,7 @@ export function DocumentUpload({ caseId, onUploaded }: DocumentUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
 
   const handleFile = async (file?: File) => {
-    if (!file) return;
+    if (!file || isUploading) return;
     setError('');
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
       setError('Choose a PDF file with application/pdf type or a .pdf extension.');
@@ -82,24 +83,29 @@ export function DocumentUpload({ caseId, onUploaded }: DocumentUploadProps) {
   };
 
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-5">
+    <div className="rounded-xl border border-dashed border-line-1 bg-surface-2 p-5">
       <div
+        role="button"
+        tabIndex={isUploading ? -1 : 0}
+        aria-label="Choose a PDF to upload"
+        aria-disabled={isUploading}
+        onKeyDown={event => { if (!isUploading && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); inputRef.current?.click(); } }}
         onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
-        onClick={() => inputRef.current?.click()}
-        className={`cursor-pointer rounded-lg border-2 border-dashed px-5 py-7 text-center transition ${isDragging ? 'border-teal bg-teal/5' : 'border-slate-200 bg-white hover:border-teal/50'}`}
+        onClick={() => { if (!isUploading) inputRef.current?.click(); }}
+        className={`cursor-pointer rounded-lg border-2 border-dashed px-5 py-7 text-center transition ${isDragging ? 'border-line-2 bg-surface-3' : 'border-line-1 bg-surface-1 hover:border-line-2'}`}
       >
-        {isUploading ? <LoaderCircle className="mx-auto animate-spin text-teal" size={24} /> : <FileUp className="mx-auto text-teal" size={24} />}
-        <p className="mt-3 text-sm font-semibold text-slate-700">Drop a PDF here or click to browse</p>
-        <p className="mt-1 text-xs text-slate-400">PDF only · Maximum 20 MB</p>
-        <input ref={inputRef} type="file" accept=".pdf,application/pdf" onChange={onInputChange} className="hidden" />
+        {isUploading ? <LoaderCircle className="mx-auto  text-content-2" size={24} /> : <FileUp className="mx-auto text-content-2" size={24} />}
+        <p className="mt-3 text-sm font-semibold text-content-3">Drop a PDF here or click to browse</p>
+        <p className="mt-1 text-xs text-content-3">PDF only · Maximum 20 MB</p>
+        <Input aria-label="PDF file" disabled={isUploading} ref={inputRef} type="file" accept=".pdf,application/pdf" onChange={onInputChange} className="hidden" />
       </div>
-      <label className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-        <input type="checkbox" checked={simulateFailure} onChange={(event) => setSimulateFailure(event.target.checked)} className="rounded border-slate-300 text-teal focus:ring-teal" />
+      <label className="mt-4 flex items-center gap-2 text-xs text-content-3">
+        <Input type="checkbox" checked={simulateFailure} onChange={(event) => setSimulateFailure(event.target.checked)} className="rounded border-line-1 text-content-2 focus:ring-accent" />
         Simulate extraction failure (for testing retry)
       </label>
-      {error && <p className="mt-3 text-xs font-medium text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-xs font-medium text-danger">{error}</p>}
     </div>
   );
 }

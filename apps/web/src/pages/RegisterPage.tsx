@@ -1,11 +1,14 @@
+import { AuthLayout } from '../components/layout/AuthLayout';
+import { Button, Input } from '../components/ui/Controls';
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Gavel, LockKeyhole, Mail, UserRound } from 'lucide-react';
+import { ArrowRight, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export function RegisterPage() {
   const { registerLawyer } = useAuth();
   const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -21,23 +24,19 @@ export function RegisterPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-paper px-6 py-12">
-      <section className="w-full max-w-md">
-        <div className="mb-9 flex items-center justify-center gap-3 text-navy"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal text-white"><Gavel size={20} /></div><span className="font-display text-2xl">LegalMind</span></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <p className="text-sm font-semibold text-teal">Get started</p>
-          <h1 className="mt-2 font-display text-4xl text-navy">Create your workspace</h1>
-          <p className="mt-3 text-sm text-slate-500">Set up a private workspace for your legal matters.</p>
+    <AuthLayout>
+          <p className="text-sm font-semibold text-content-2">Get started</p>
+          <h1 className="mt-2 font-semibold tracking-tight text-4xl text-content-1">Create your workspace</h1>
+          <p className="mt-3 text-sm text-content-3">Set up a private workspace for your legal matters.</p>
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
-            <label className="block text-sm font-medium text-slate-700">Name<div className="relative mt-2"><UserRound size={17} className="absolute left-3 top-3 text-slate-400" /><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 outline-none focus:border-teal focus:ring-2 focus:ring-teal/10" placeholder="Your full name" /></div></label>
-            <label className="block text-sm font-medium text-slate-700">Email<div className="relative mt-2"><Mail size={17} className="absolute left-3 top-3 text-slate-400" /><input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 outline-none focus:border-teal focus:ring-2 focus:ring-teal/10" placeholder="you@lawfirm.com" /></div></label>
-            <label className="block text-sm font-medium text-slate-700">Password<div className="relative mt-2"><LockKeyhole size={17} className="absolute left-3 top-3 text-slate-400" /><input required type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 outline-none focus:border-teal focus:ring-2 focus:ring-teal/10" placeholder="Create a password" /></div></label>
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <button disabled={isSubmitting} className="flex w-full items-center justify-center gap-2 rounded-lg bg-teal py-3 text-sm font-semibold text-white transition hover:bg-teal/90 disabled:opacity-50">Create account <ArrowRight size={16} /></button>
+            <label className="block text-sm font-medium text-content-3">Name<div className="relative mt-2"><UserRound size={17} className="absolute left-3 top-3 text-content-3" /><Input aria-describedby={error ? "auth-error" : undefined} aria-label="Name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="w-full rounded-lg border border-line-1 py-2.5 pl-10 pr-3 outline-none focus:border-line-2 focus:ring-2 focus:ring-accent" placeholder="Your full name" /></div></label>
+            <label className="block text-sm font-medium text-content-3">Email<div className="relative mt-2"><Mail size={17} className="absolute left-3 top-3 text-content-3" /><Input aria-describedby={error ? "auth-error" : undefined} aria-label="Email" required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="w-full rounded-lg border border-line-1 py-2.5 pl-10 pr-3 outline-none focus:border-line-2 focus:ring-2 focus:ring-accent" placeholder="you@lawfirm.com" /></div></label>
+            <label className="block text-sm font-medium text-content-3">Password<div className="relative mt-2"><LockKeyhole size={17} className="absolute left-3 top-3 text-content-3" /><Input aria-describedby={error ? "auth-error" : undefined} aria-label="Password" required type={showPassword ? "text" : "password"} autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="w-full rounded-lg border border-line-1 py-2.5 pl-10 pr-3 outline-none focus:border-line-2 focus:ring-2 focus:ring-accent" placeholder="Create a password" /></div></label>
+            <Button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide password" : "Show password"}</Button>
+            {error && <p id="auth-error" role="alert" className="text-sm text-danger">{error}</p>}
+            <Button variant="primary" type="submit" disabled={isSubmitting} className="flex w-full items-center justify-center gap-2 rounded-lg bg-surface-3 py-3 text-sm font-semibold text-content-1 transition hover:bg-surface-3 disabled:opacity-50">{isSubmitting ? 'Creating account…' : 'Create account'} <ArrowRight size={16} /></Button>
           </form>
-          <p className="mt-6 text-center text-sm text-slate-500">Already have an account? <Link to="/login" className="font-semibold text-teal hover:underline">Sign in</Link></p>
-        </div>
-      </section>
-    </main>
+          <p className="mt-6 text-center text-sm text-content-3">Already have an account? <Link to="/login" className="font-semibold text-content-2 hover:underline">Sign in</Link></p>
+    </AuthLayout>
   );
 }

@@ -673,6 +673,21 @@ export const apiClient = {
     };
   },
 
+  async getDocumentPdf(documentId: string): Promise<Blob> {
+    const token = getAuthToken();
+    const headers = new Headers();
+    if (token) headers.set('authorization', `Bearer ${token}`);
+    const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/file`, {
+      headers,
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      throw new Error(body?.error?.message ?? `Unable to load PDF (status ${response.status}).`);
+    }
+    return response.blob();
+  },
+
   async uploadDocument(
     caseId: string,
     file: { name: string; size: number; type: string; content?: string; simulateFailure?: boolean },

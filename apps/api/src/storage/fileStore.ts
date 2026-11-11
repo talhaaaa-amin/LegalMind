@@ -22,3 +22,7 @@ export async function deletePrivateDocument(storageKey?: string): Promise<void> 
   if (!storageKey) return;
   await fs.rm(safePath(storageKey), { force: true });
 }
+
+export async function readPrivateDocument(storageKey: string): Promise<Buffer> {
+  return fs.readFile(safePath(storageKey));
+}
